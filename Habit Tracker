@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Accessible Habit Tracker</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#60a5fa; --success:#34d399; --danger:#fb7185; --glass: rgba(255,255,255,0.04);
+      --radius:12px; font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg),#071026);color:#e6eef8;padding:28px;}
+    .app{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr 420px;gap:22px;align-items:start}
+    header{grid-column:1/-1;display:flex;gap:12px;align-items:center}
+    h1{margin:0;font-size:20px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:16px;border-radius:var(--radius);box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+
+    /* Left column */
+    .left .controls{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+    .add-form{display:flex;gap:8px;flex-wrap:wrap}
+    label{font-size:13px;color:var(--muted)}
+    input[type=text], input[type=time], select{background:var(--glass);border:1px solid rgba(255,255,255,0.03);padding:10px 12px;border-radius:10px;color:inherit}
+    button{background:var(--accent);border:none;padding:10px 12px;border-radius:10px;color:#032;cursor:pointer;font-weight:600}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+
+    .goals-list{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+    .goal-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:linear-gradient(90deg, rgba(255,255,255,0.01), transparent)}
+    .goal-meta{flex:1}
+    .goal-title{font-weight:700}
+    .goal-sub{font-size:13px;color:var(--muted)}
+    .goal-actions{display:flex;gap:8px}
+
+    /* Calendar */
+    .calendar-wrap{margin-top:14px}
+    .month-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+    .day{min-height:72px;padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);position:relative}
+    .day .date{font-weight:700}
+    .day .dots{position:absolute;left:8px;bottom:8px;display:flex;gap:4px}
+    .dot{width:10px;height:10px;border-radius:50%}
+
+    /* Right column */
+    .right .today-card{display:flex;flex-direction:column;gap:12px}
+    .today-item{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px}
+    .toggle{width:36px;height:36px;border-radius:9px;border:1px solid rgba(255,255,255,0.06);display:inline-grid;place-items:center;cursor:pointer}
+
+    footer{grid-column:1/-1;margin-top:18px;color:var(--muted);font-size:13px}
+
+    /* small screens */
+    @media (max-width:980px){.app{grid-template-columns:1fr;}.right{order:2}.left{order:1}}
+
+    /* focus outline for accessibility */
+    [tabindex]:focus{outline:3px solid rgba(96,165,250,0.18);outline-offset:3px;border-radius:8px}
+
+    /* visually-hidden for accessibility */
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-labelledby="appTitle">
+    <header>
+      <div style="flex:1">
+        <h1 id="appTitle">Accessible Habit Tracker</h1>
+        <div style="color:var(--muted);font-size:13px">Create goals, mark daily completions, view history. All data stays in your browser (localStorage).</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="notifBtn" class="ghost" aria-pressed="false">Enable Reminders</button>
+        <button id="exportBtn" class="ghost">Export JSON</button>
+      </div>
+    </header>
+
+    <section class="left card">
+      <div class="controls">
+        <form id="addForm" class="add-form" aria-label="Add new habit">
+          <div>
+            <label for="goalTitle">Goal</label><br>
+            <input id="goalTitle" type="text" required placeholder="e.g., Walk 30 minutes" aria-required="true">
+          </div>
+          <div>
+            <label for="goalColor">Color</label><br>
+            <select id="goalColor" aria-label="Choose color">
+              <option value="#60a5fa">Blue</option>
+              <option value="#34d399">Green</option>
+              <option value="#f59e0b">Amber</option>
+              <option value="#fb7185">Pink</option>
+              <option value="#a78bfa">Purple</option>
+            </select>
+          </div>
+          <div>
+            <label for="reminderTime">Reminder (optional)</label><br>
+            <input id="reminderTime" type="time" aria-label="Daily reminder time">
+          </div>
+          <div style="align-self:end">
+            <button type="submit">Add</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="goals-list" id="goalsList" aria-live="polite" aria-label="List of goals">
+        <!-- goals injected here -->
+      </div>
+
+      <div class="calendar-wrap card" style="margin-top:12px" aria-label="Calendar">
+        <div class="month-head">
+          <div>
+            <button id="prevMonth" class="ghost" aria-label="Previous month">◀</button>
+            <button id="nextMonth" class="ghost" aria-label="Next month">▶</button>
+          </div>
+          <div id="monthLabel" aria-live="polite" style="font-weight:700"></div>
+          <div style="color:var(--muted);font-size:13px">Click a day to see or mark completions.</div>
+        </div>
+        <div class="grid" id="calendarGrid" role="grid" aria-label="Month days">
+          <!-- days inserted -->
+        </div>
+      </div>
+    </section>
+
+    <aside class="right card">
+      <div class="today-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-weight:700">Today</div>
+            <div style="color:var(--muted);font-size:13px" id="todayDate"></div>
+          </div>
+          <div id="streakInfo" style="color:var(--muted);font-size:13px"></div>
+        </div>
+
+        <div id="todayList" aria-label="Today's goals">
+          <!-- today's goals -->
+        </div>
+
+        <div style="font-size:13px;color:var(--muted)">Tip: set a reminder time to get browser notifications while you have this page open.</div>
+      </div>
+    </aside>
+
+    <footer>
+      Accessible, keyboard-friendly habit tracker • Data stored locally • Notifications require permission and only work while the page is open in most browsers.
+    </footer>
+  </div>
+
+  <script>
+  // === Simple, accessible habit tracker
+  // Data model (stored in localStorage under 'habit_tracker_v1'):
+  // { goals: [{id, title, color, reminderTime, createdAt}], records: {goalId: { 'YYYY-MM-DD': true } } }
+
+  (function(){
+    const STORAGE_KEY = 'habit_tracker_v1';
+    let state = loadState();
+    let viewMonth = new Date(); // month displayed
+
+    // Elements
+    const goalsList = document.getElementById('goalsList');
+    const addForm = document.getElementById('addForm');
+    const titleInput = document.getElementById('goalTitle');
+    const colorInput = document.getElementById('goalColor');
+    const reminderInput = document.getElementById('reminderTime');
+    const calendarGrid = document.getElementById('calendarGrid');
+    const monthLabel = document.getElementById('monthLabel');
+    const prevMonth = document.getElementById('prevMonth');
+    const nextMonth = document.getElementById('nextMonth');
+    const todayList = document.getElementById('todayList');
+    const todayDate = document.getElementById('todayDate');
+    const notifBtn = document.getElementById('notifBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const streakInfo = document.getElementById('streakInfo');
+
+    // Date helpers
+    function ymd(date){ // date -> 'YYYY-MM-DD'
+      const y = date.getFullYear(); const m = String(date.getMonth()+1).padStart(2,'0'); const d = String(date.getDate()).padStart(2,'0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(raw) return JSON.parse(raw);
+      }catch(e){console.error(e)}
+      return {goals:[], records:{}};
+    }
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    // UI rendering
+    function renderGoals(){
+      goalsList.innerHTML = '';
+      if(state.goals.length===0){
+        const p = document.createElement('div'); p.style.color='var(--muted)'; p.textContent='No goals yet — add one above.'; goalsList.appendChild(p); return;
+      }
+      state.goals.forEach(g=>{
+        const row = document.createElement('div'); row.className='goal-row'; row.setAttribute('data-id',g.id);
+        const color = document.createElement('div'); color.style.width='12px'; color.style.height='40px'; color.style.background=g.color; color.style.borderRadius='6px';
+        const meta = document.createElement('div'); meta.className='goal-meta';
+        const title = document.createElement('div'); title.className='goal-title'; title.textContent=g.title;
+        const sub = document.createElement('div'); sub.className='goal-sub'; sub.textContent = `Created ${new Date(g.createdAt).toLocaleDateString()}${g.reminderTime? ' • reminder ' + g.reminderTime : ''}`;
+        meta.appendChild(title); meta.appendChild(sub);
+        const actions = document.createElement('div'); actions.className='goal-actions';
+        const editBtn = document.createElement('button'); editBtn.className='ghost'; editBtn.textContent='Edit'; editBtn.onclick=()=>editGoal(g.id);
+        const delBtn = document.createElement('button'); delBtn.className='ghost'; delBtn.textContent='Delete'; delBtn.onclick=()=>deleteGoal(g.id);
+        actions.appendChild(editBtn); actions.appendChild(delBtn);
+        row.appendChild(color); row.appendChild(meta); row.appendChild(actions);
+        goalsList.appendChild(row);
+      });
+    }
+
+    function renderCalendar(){
+      calendarGrid.innerHTML='';
+      const year = viewMonth.getFullYear(); const month = viewMonth.getMonth();
+      monthLabel.textContent = viewMonth.toLocaleString(undefined,{month:'long', year:'numeric'});
+      const first = new Date(year,month,1); const startDay = first.getDay(); // 0..6
+      const daysIn = new Date(year,month+1,0).getDate();
+
+      // week day labels
+      const weekNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      weekNames.forEach(w=>{const el=document.createElement('div');el.style.fontSize='12px';el.style.color='var(--muted)';el.style.textAlign='center';el.textContent=w;calendarGrid.appendChild(el)});
+
+      // filler for first week
+      for(let i=0;i<startDay;i++){const f=document.createElement('div');calendarGrid.appendChild(f)}
+
+      for(let d=1; d<=daysIn; d++){
+        const date = new Date(year,month,d);
+        const iso = ymd(date);
+        const dayEl = document.createElement('button'); dayEl.className='day'; dayEl.setAttribute('role','gridcell'); dayEl.setAttribute('tabindex','0');
+        dayEl.onclick = ()=>openDayDetails(iso);
+        dayEl.onkeydown = (e)=>{ if(e.key==='Enter' || e.key===' ') openDayDetails(iso)};
+        const dateDiv = document.createElement('div'); dateDiv.className='date'; dateDiv.textContent=d;
+        const dots = document.createElement('div'); dots.className='dots';
+
+        // Show colored dots for each goal completed that day
+        Object.values(state.goals).forEach(g=>{});
+        state.goals.forEach(g=>{
+          const rec = state.records[g.id] || {};
+          if(rec[iso]){
+            const dot = document.createElement('div'); dot.className='dot'; dot.style.background=g.color; dot.title = g.title + ' — completed';
+            dots.appendChild(dot);
+          }
+        });
+
+        dayEl.appendChild(dateDiv); dayEl.appendChild(dots);
+        calendarGrid.appendChild(dayEl);
+      }
+    }
+
+    function renderToday(){
+      todayList.innerHTML='';
+      const today = new Date(); const iso = ymd(today); todayDate.textContent = today.toLocaleDateString(undefined,{weekday:'long', month:'short', day:'numeric', year:'numeric'});
+
+      if(state.goals.length===0){ todayList.textContent='No goals set.'; return; }
+
+      state.goals.forEach(g=>{
+        const row = document.createElement('div'); row.className='today-item';
+        const toggle = document.createElement('button'); toggle.className='toggle'; toggle.setAttribute('aria-pressed', !!(state.records[g.id] && state.records[g.id][iso]));
+        toggle.innerHTML = state.records[g.id] && state.records[g.id][iso] ? '✓' : '';
+        toggle.onclick = ()=>{ toggleCompletion(g.id, iso); };
+        toggle.onkeydown = (e)=>{ if(e.key==='Enter' || e.key===' ') toggleCompletion(g.id, iso); };
+        const title = document.createElement('div');
+        const t = document.createElement('div'); t.textContent = g.title; t.className='goal-title';
+        const subt = document.createElement('div'); subt.textContent = g.reminderTime ? 'reminder '+g.reminderTime : ''; subt.className='goal-sub';
+        title.appendChild(t); title.appendChild(subt);
+        row.appendChild(toggle);
+        row.appendChild(title);
+        todayList.appendChild(row);
+      });
+
+      // calculate and show streak for first goal as example
+      if(state.goals.length>0){
+        const g = state.goals[0];
+        const streak = calcStreak(g.id);
+        streakInfo.textContent = `Streak: ${streak} day${streak!==1?'s':''}`;
+      }
+    }
+
+    function openDayDetails(iso){
+      // show a simple prompt-like dialog using accessible prompt (avoid alert blocking)
+      const date = new Date(iso);
+      const list = state.goals.map(g=>{
+        const done = state.records[g.id] && state.records[g.id][iso];
+        return `${done? '[x]':'[ ]'} ${g.title}`;
+      }).join('\n');
+      // quick in-page modal substitute
+      const detail = document.createElement('div'); detail.className='card'; detail.style.position='fixed'; detail.style.left='50%'; detail.style.top='50%'; detail.style.transform='translate(-50%,-50%)'; detail.style.zIndex=9999; detail.style.width='min(600px,96vw)';
+      detail.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>${date.toLocaleDateString()}</strong><button class='ghost' aria-label='Close'>Close</button></div>`;
+      const body = document.createElement('div'); body.style.display='flex'; body.style.flexDirection='column'; body.style.gap='8px';
+      state.goals.forEach(g=>{
+        const row = document.createElement('label'); row.style.display='flex'; row.style.alignItems='center'; row.style.gap='8px';
+        const cb = document.createElement('input'); cb.type='checkbox'; cb.checked = state.records[g.id] && state.records[g.id][iso];
+        cb.onchange = ()=>{ setRecord(g.id, iso, cb.checked); renderCalendar(); renderToday(); };
+        row.appendChild(cb); const span = document.createElement('span'); span.textContent = g.title; row.appendChild(span);
+        body.appendChild(row);
+      });
+      const actions = document.createElement('div'); actions.style.display='flex'; actions.style.justifyContent='flex-end'; actions.style.gap='8px';
+      const remove = document.createElement('button'); remove.className='ghost'; remove.textContent='Close'; remove.onclick = ()=>{ document.body.removeChild(detail)};
+      actions.appendChild(remove);
+      detail.appendChild(body); detail.appendChild(actions);
+      detail.querySelector('button.ghost').onclick = ()=>{ document.body.removeChild(detail)};
+      document.body.appendChild(detail);
+      // focus trap: focus first focusable element
+      const focusable = detail.querySelector('button, input, [tabindex]'); if(focusable) focusable.focus();
+    }
+
+    // CRUD
+    addForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const title = titleInput.value.trim(); if(!title) return; const color = colorInput.value; const reminder = reminderInput.value || null;
+      const id = 'g_'+Date.now();
+      state.goals.push({id, title, color, reminderTime:reminder, createdAt:Date.now()});
+      saveState(); titleInput.value=''; reminderInput.value=''; renderAll();
+    });
+
+    function editGoal(id){
+      const g = state.goals.find(x=>x.id===id); if(!g) return;
+      const newTitle = prompt('Edit goal title', g.title); if(newTitle===null) return; g.title = newTitle.trim()||g.title;
+      const newRem = prompt('Reminder time (HH:MM) or empty to clear', g.reminderTime||'') ; if(newRem!==null) g.reminderTime = newRem || null;
+      saveState(); renderAll();
+    }
+    function deleteGoal(id){
+      if(!confirm('Delete this goal and its records?')) return;
+      state.goals = state.goals.filter(g=>g.id!==id);
+      delete state.records[id]; saveState(); renderAll();
+    }
+
+    function setRecord(goalId, iso, value){ state.records[goalId] = state.records[goalId] || {}; if(value) state.records[goalId][iso]=true; else delete state.records[goalId][iso]; saveState(); }
+    function toggleCompletion(goalId, iso){ const done = state.records[goalId] && state.records[goalId][iso]; setRecord(goalId, iso, !done); renderAll(); }
+
+    function calcStreak(goalId){ // simple recent consecutive days ending today
+      const rec = state.records[goalId] || {}; let streak = 0; let d = new Date(); while(true){ const iso = ymd(d); if(rec[iso]){streak++; d.setDate(d.getDate()-1);} else break } return streak; }
+
+    // Reminders & notifications
+    async function requestNotifications(){
+      if(!('Notification' in window)) { alert('Notifications are not supported in this browser.'); return false; }
+      const p = await Notification.requestPermission(); return p === 'granted';
+    }
+
+    notifBtn.addEventListener('click', async ()=>{
+      const granted = await requestNotifications(); notifBtn.setAttribute('aria-pressed', String(granted)); notifBtn.textContent = granted ? 'Reminders ON' : 'Enable Reminders';
+    });
+
+    // Periodic check for reminders: run every minute while page is open.
+    function startReminderChecker(){
+      setInterval(()=>{
+        if(Notification.permission !== 'granted') return;
+        const now = new Date(); const curHM = now.toTimeString().slice(0,5);
+        const iso = ymd(now);
+        state.goals.forEach(g=>{
+          if(!g.reminderTime) return;
+          // if time matches and not done today, notify
+          if(g.reminderTime === curHM){
+            const rec = state.records[g.id] || {};
+            if(!rec[iso]){
+              try{ new Notification(g.title, {body:'Tap to open and mark completed.'}); }catch(e){ console.warn(e) }
+            }
+          }
+        });
+      }, 60*1000);
+    }
+
+    // Export button
+    exportBtn.addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download = 'habit-tracker-export.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // Helpers
+    function renderAll(){ renderGoals(); renderCalendar(); renderToday(); }
+
+    // Month navigation
+    prevMonth.onclick = ()=>{ viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth()-1,1); renderCalendar(); }
+    nextMonth.onclick = ()=>{ viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth()+1,1); renderCalendar(); }
+
+    // On load
+    renderAll();
+    // set up minute-checker to prompt notifications; tries to run immediately too
+    startReminderChecker();
+
+    // Initial notification permission state
+    if(Notification && Notification.permission === 'granted'){ notifBtn.setAttribute('aria-pressed','true'); notifBtn.textContent='Reminders ON'; }
+
+    // Accessibility: keyboard shortcuts
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'n' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); titleInput.focus(); }
+      if(e.key === 'g' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); document.querySelector('#addForm button[type=submit]').focus(); }
+    });
+
+    // modest migration: ensure records object exists for each goal id
+    state.goals.forEach(g=>{ state.records[g.id] = state.records[g.id] || {}; }); saveState();
+
+    // Limitations note: Browser notifications only work while the page is open in many browsers; for persistent reminders you can install a PWA or use a dedicated app. We intentionally keep data local for privacy.
+  })();
+  </script>
+</body>
+</html>
